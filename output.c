@@ -1,0 +1,195 @@
+#include "output.h"
+
+#include <stm32f3xx.h>
+
+#include "board.h"
+
+#if BOARD == VROOM2
+#define CCMR1_PHASE_U_HIGH TIM_CCMR1_OC1PE | TIM_CCMR1_OC1M_2 | TIM_CCMR1_OC1M_1
+#define CCMR1_PHASE_V_HIGH TIM_CCMR1_OC2PE | TIM_CCMR1_OC2M_2 | TIM_CCMR1_OC2M_1
+#define CCMR1_PHASE_W_HIGH 0
+
+#define CCMR1_PHASE_U_LOW TIM_CCMR1_OC1PE | TIM_CCMR1_OC1M_2
+#define CCMR1_PHASE_V_LOW TIM_CCMR1_OC2PE | TIM_CCMR1_OC2M_2
+#define CCMR1_PHASE_W_LOW 0
+
+#define CCMR1_PHASE_U_FLOAT TIM_CCMR1_OC1PE | TIM_CCMR1_OC1M_2
+#define CCMR1_PHASE_V_FLOAT TIM_CCMR1_OC2PE | TIM_CCMR1_OC2M_2
+#define CCMR1_PHASE_W_FLOAT 0
+
+#define CCMR2_PHASE_U_HIGH 0
+#define CCMR2_PHASE_V_HIGH 0
+#define CCMR2_PHASE_W_HIGH TIM_CCMR2_OC3PE | TIM_CCMR2_OC3M_2 | TIM_CCMR2_OC3M_1
+
+#define CCMR2_PHASE_U_LOW 0
+#define CCMR2_PHASE_V_LOW 0
+#define CCMR2_PHASE_W_LOW TIM_CCMR2_OC3PE | TIM_CCMR2_OC3M_2
+
+#define CCMR2_PHASE_U_FLOAT 0
+#define CCMR2_PHASE_V_FLOAT 0
+#define CCMR2_PHASE_W_FLOAT TIM_CCMR2_OC3PE | TIM_CCMR2_OC3M_2
+
+#define CCER_PHASE_U_HIGH TIM_CCER_CC1E | TIM_CCER_CC1NE
+#define CCER_PHASE_V_HIGH TIM_CCER_CC2E | TIM_CCER_CC2NE
+#define CCER_PHASE_W_HIGH TIM_CCER_CC3E | TIM_CCER_CC3NE
+
+#define CCER_PHASE_U_LOW TIM_CCER_CC1E | TIM_CCER_CC1NE
+#define CCER_PHASE_V_LOW TIM_CCER_CC2E | TIM_CCER_CC2NE
+#define CCER_PHASE_W_LOW TIM_CCER_CC3E | TIM_CCER_CC3NE
+
+#define CCER_PHASE_U_FLOAT TIM_CCER_CC1E | TIM_CCER_CC1NE | TIM_CCER_CC1NP
+#define CCER_PHASE_V_FLOAT TIM_CCER_CC2E | TIM_CCER_CC2NE | TIM_CCER_CC2NP
+#define CCER_PHASE_W_FLOAT TIM_CCER_CC3E | TIM_CCER_CC3NE | TIM_CCER_CC3NP
+
+#define _SET(REG, U, V, W) TIM1->REG = REG##_PHASE_U_##U | REG##_PHASE_V_##V | REG##_PHASE_W_##W
+#define SET(U, V, W) _SET(CCMR1, U, V, W); _SET(CCMR2, U, V, W); _SET(CCER, U, V, W); TIM1->EGR = TIM_EGR_COMG;
+#endif
+
+void output_init(void) {
+#if BOARD == SPARKMAX
+	RCC->APB1ENR |= RCC_APB1ENR_TIM3EN;
+	RCC->APB1RSTR |= RCC_APB1RSTR_TIM3RST;
+	RCC->APB1RSTR &= ~RCC_APB1RSTR_TIM3RST;
+
+	TIM3->CR1 |= TIM_CR1_CEN | TIM_CR1_CMS_1;
+	TIM3->CR2 |= TIM_CR2_MMS_2 | TIM_CR2_MMS_1;
+	TIM3->CCMR1 |= TIM_CCMR1_OC1M_2 | TIM_CCMR1_OC1M_1;
+	TIM3->CCMR2 |= TIM_CCMR2_OC3M_2 | TIM_CCMR2_OC3M_1;
+	TIM3->CCER |= TIM_CCER_CC1E;
+	TIM3->ARR = 1799;
+	TIM3->CCR1 = 0;
+	TIM3->CCR3 = 0;
+
+	GPIOB->MODER |= GPIO_MODER_MODER4_1;
+	GPIOB->AFR[0] |= 2 << GPIO_AFRL_AFRL4_Pos;
+
+	GPIOB->BSRR = GPIO_BSRR_BS_7 | GPIO_BSRR_BR_0;
+	GPIOA->MODER |= GPIO_MODER_MODER1_0;
+	GPIOB->MODER |=
+		GPIO_MODER_MODER0_0 |
+		GPIO_MODER_MODER5_0 |
+		GPIO_MODER_MODER7_0 |
+		GPIO_MODER_MODER10_0;
+#elif BOARD == VROOM2
+	RCC->APB2ENR |= RCC_APB2ENR_TIM1EN;
+	RCC->APB2RSTR |= RCC_APB2RSTR_TIM1RST;
+	RCC->APB2RSTR &= ~RCC_APB2RSTR_TIM1RST;
+
+	TIM1->BDTR = TIM_BDTR_MOE | TIM_BDTR_OSSR | TIM_BDTR_DTG_6;
+	TIM1->ARR = 1799;
+	TIM1->CCR1 = 0;
+	TIM1->CCR2 = 0;
+	TIM1->CCR3 = 0;
+	TIM1->CR1 = TIM_CR1_CEN;
+	TIM1->CR2 = TIM_CR2_CCPC;
+
+	GPIOA->MODER |=
+		GPIO_MODER_MODER8_1 |
+		GPIO_MODER_MODER9_1 |
+		GPIO_MODER_MODER10_1;
+
+	GPIOA->AFR[1] |=
+		6 << GPIO_AFRH_AFRH0_Pos |
+		6 << GPIO_AFRH_AFRH1_Pos |
+		6 << GPIO_AFRH_AFRH2_Pos;
+
+	GPIOB->MODER |=
+		GPIO_MODER_MODER13_1 |
+		GPIO_MODER_MODER14_1 |
+		GPIO_MODER_MODER15_1;
+
+	GPIOB->AFR[1] |=
+		6 << GPIO_AFRH_AFRH5_Pos |
+		6 << GPIO_AFRH_AFRH6_Pos |
+		4 << GPIO_AFRH_AFRH7_Pos;
+#endif
+}
+
+void output_set_duty_cycle(uint16_t duty_cycle) {
+	uint32_t val = duty_cycle;
+	val = val * 1800 / 65535;
+
+#if BOARD == SPARKMAX
+	TIM3->CCR1 = val;
+#elif BOARD == VROOM2
+	TIM1->CCR1 = val;
+	TIM1->CCR2 = val;
+	TIM1->CCR3 = val;
+#endif
+}
+
+uint16_t output_get_duty_cycle(void) {
+#if BOARD == SPARKMAX
+	uint32_t val = TIM3->CCR1;
+#elif BOARD == VROOM2
+	uint32_t val = TIM1->CCR1;
+#endif
+	val = val * 65535 / 1800;
+	return val;
+}
+
+volatile uint8_t current_step;
+
+void output_step(uint8_t step) {
+#if BOARD == SPARKMAX
+	uint8_t enc = 0;
+	switch(step) {
+		case OUTPUT_STEP_UV:
+			enc = 1;
+			break;
+		case OUTPUT_STEP_UW:
+			enc = 3;
+			break;
+		case OUTPUT_STEP_VW:
+			enc = 2;
+			break;
+		case OUTPUT_STEP_VU:
+			enc = 6;
+			break;
+		case OUTPUT_STEP_WU:
+			enc = 4;
+			break;
+		case OUTPUT_STEP_WV:
+			enc = 5;
+			break;
+		case OUTPUT_STEP_OFF:
+		default:
+			enc = 0;
+			break;
+	}
+	GPIOA->BSRR = (enc & 4) ? GPIO_BSRR_BS_1 : GPIO_BSRR_BR_1;
+	GPIOB->BSRR =
+		((enc & 2) ? GPIO_BSRR_BS_5 : GPIO_BSRR_BR_5) |
+		((enc & 1) ? GPIO_BSRR_BS_10 : GPIO_BSRR_BR_10);
+#elif BOARD == VROOM2
+	switch(step) {
+		case OUTPUT_STEP_UV:
+			SET(FLOAT, LOW, HIGH);
+			break;
+		case OUTPUT_STEP_UW:
+			SET(LOW, FLOAT, HIGH);
+			break;
+		case OUTPUT_STEP_VW:
+			SET(LOW, HIGH, FLOAT);
+			break;
+		case OUTPUT_STEP_VU:
+			SET(FLOAT, HIGH, LOW);
+			break;
+		case OUTPUT_STEP_WU:
+			SET(HIGH, FLOAT, LOW);
+			break;
+		case OUTPUT_STEP_WV:
+			SET(HIGH, LOW, FLOAT);
+			break;
+		case OUTPUT_STEP_OFF:
+		default:
+			SET(FLOAT, FLOAT, FLOAT);
+			break;
+	}
+#endif
+	current_step = step;
+}
+
+uint8_t output_get_step(void) {
+	return current_step;
+}
